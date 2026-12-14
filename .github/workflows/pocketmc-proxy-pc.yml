@@ -1,0 +1,57 @@
+# Pocket MC Proxy PC: exe + Windows kurulum sihirbazı (Setup). Etiket verilirse yalnızca Setup exe o release'e eklenir (APK ile aynı sürüm çatısı).
+name: pocketmc-proxy-pc
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Dosyaların ekleneceği release etiketi (boş = sadece artifact)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths: ['pc/**', 'tail/**', '.github/workflows/pocketmc-proxy-pc.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Tailscale yan programi
+        shell: bash
+        run: |
+          cd tail
+          go mod tidy
+          GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o ../pocketmc-tail.exe .
+      - name: PyInstaller
+        run: |
+          pip install pyinstaller
+          pyinstaller --onefile --windowed --name PocketMCProxy --icon pc/icon.ico --add-data "pc/icon.ico;." --paths pc --hidden-import tailpc pc/proxy_pc.py
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc pc\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketMCProxy
+          path: |
+            dist/PocketMCProxy.exe
+            out/*-Setup.exe
+      - name: Release'e ekle
+        if: ${{ github.event.inputs.release_tag != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.inputs.release_tag }}" out/PocketMCProxy-*-Setup.exe --clobber --repo "${{ github.repository }}"

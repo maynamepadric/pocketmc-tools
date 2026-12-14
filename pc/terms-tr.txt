@@ -1,0 +1,21 @@
+﻿POCKET MCR PC - KULLANICI SÖZLEŞMESİ VE BİLGİLENDİRME
+
+1. Bu uygulama, bilgisayarınızda kendi Minecraft: Java Edition sunucunuzu çalıştırmanıza yarayan ücretsiz bir araçtır. Resmî bir Minecraft ürünü değildir; Mojang, Microsoft veya Sunrise ile bağlantılı ya da onlar tarafından onaylanmış değildir.
+
+2. Motor Sunrise'a dayanır (https://github.com/sunrise-org/sunrise; PolyForm Shield 1.0.0 + Sunrise Additional Terms 1.0). Pocket MCR, Sunrise v0.9.1 kaynağından derlenmiş bir sürüm kullanır; derlemenin kaynağı herkese açıktır (github.com/maynamepadric/local-rust-server, dal pocket-mcr-pc). Bu uygulama bir Sunrise ürünü değildir.
+
+3. İNDİRİLECEKLER (kurulum internetten yaklaşık 350-450 MB indirir, en az 1,5 GB boş alan gerekir):
+   - Motor ve hazırlama aracı: github.com/maynamepadric/local-rust-server
+   - Java 25 geliştirme kiti (Eclipse Temurin JDK, ~200 MB): adoptium.net
+   - Oyun sunucu dosyası (server.jar): Mojang'ın sunucusu; bilgisayarınızda hazırlanır, kimseye dağıtılmaz.
+   Hepsi siz onayladıktan sonra, yönetici izni gerekmeden %LOCALAPPDATA%\PocketMCR klasörüne iner.
+
+4. Minecraft: Java Edition'ın resmî ve yasal bir kopyasına sahip olduğunuzu ve Mojang EULA'sına (https://aka.ms/MinecraftEULA) uyacağınızı kabul edersiniz.
+
+5. Sunucu varsayılan olarak çevrimdışı modda (online-mode kapalı) çalışır; bu yüzden izin listesi (whitelist) açık gelir ve açık tutmanız önerilir. Sunucunuza girenlerden ve paylaştığınız adresten siz sorumlusunuz.
+
+6. Uygulama "olduğu gibi" sunulur, garanti yoktur; beta aşamasında veri kaybı olabilir. Motor hâlâ gelişmektedir; dünyalarınızı yedekleyin.
+
+7. Gizlilik: hesap istenmez, verileriniz bir sunucumuza gönderilmez. İndirme sırasında GitHub, Adoptium ve Mojang IP adresinizi görebilir.
+
+8. Bu metin bilgilendirme amaçlıdır, hukuki danışmanlık değildir. Kabul etmezseniz uygulamayı kullanmayın.
