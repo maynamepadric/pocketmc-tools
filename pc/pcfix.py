@@ -171,7 +171,7 @@ def _folder(kind):
     return r.stdout.strip()
 
 
-def install_self(name, exe_name):
+def install_self(name, exe_name, data_dir=None):
     """exe'yi Kullanıcı\\AppData\\Local\\Programs\\<name> altına kopyalar, masaüstü + Başlat menüsü kısayolu ve
     'Uygulamalar' listesinde kaldırma girişi ekler. Döndürür: (ok, mesaj, yeni_exe)."""
     src = exe_path()
@@ -184,9 +184,16 @@ def install_self(name, exe_name):
         desk = _folder("Desktop"); menu = os.path.join(_folder("Programs"), name + ".lnk")
         _lnk(os.path.join(desk, name + ".lnk"), dst, d); _lnk(menu, dst, d)
         un = os.path.join(d, "Kaldir.cmd")
+        lines = ["@echo off", "chcp 65001 >nul", "taskkill /f /im pocketmc-tail.exe >nul 2>&1", 'taskkill /f /im "%s" >nul 2>&1' % exe_name,
+                 'del "%s" "%s" 2>nul' % (os.path.join(desk, name + ".lnk"), menu),
+                 'reg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\%s" /f >nul 2>&1' % name.replace(" ", "")]
+        if data_dir:
+            lines += ["echo.", "echo Dunyalar, ayarlar ve indirilen dosyalar da silinsin mi?", "echo %s" % data_dir,
+                      'choice /c EH /n /m "E = evet, hepsini sil (geri alinamaz)   H = hayir, veriler kalsin: "',
+                      'if errorlevel 2 (echo Veriler korundu.) else (rmdir /s /q "%s" & echo Veriler silindi.)' % data_dir]
+        lines += ["echo %s kaldirildi." % name, 'start "" /min cmd /c "ping -n 3 127.0.0.1 >nul & rmdir /s /q "%s""' % d]
         with open(un, "w", encoding="utf-8") as f:
-            f.write('@echo off\r\nchcp 65001 >nul\r\ndel "%s" "%s" 2>nul\r\nreg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\%s" /f >nul 2>&1\r\n'
-                    'echo %s kaldirildi. Dunyalariniz ve ayarlariniz (AppData) silinmedi.\r\nstart "" /min cmd /c "ping -n 3 127.0.0.1 >nul & rmdir /s /q "%s""\r\n' % (os.path.join(desk, name + ".lnk"), menu, name.replace(" ", ""), name, d))
+            f.write("\r\n".join(lines) + "\r\n")
         try:
             import winreg
             k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\\" + name.replace(" ", ""))
@@ -206,7 +213,7 @@ def relaunch(path):
     subprocess.Popen([path], cwd=os.path.dirname(path), env=env, creationflags=0x00000008 | 0x00000200, close_fds=True)
 
 
-def offer_install(root, name, exe_name, cfg_get, cfg_set):
+def offer_install(root, name, exe_name, cfg_get, cfg_set, data_dir=None):
     """İlk açılışta (kurulu değilse) izin ister. True dönerse uygulama kurulu kopyayla yeniden başlatıldı: çık."""
     from tkinter import messagebox
     if os.name != "nt" or not getattr(sys, "frozen", False) or is_installed(name) or cfg_get("inst_ask"): return False
@@ -217,7 +224,7 @@ def offer_install(root, name, exe_name, cfg_get, cfg_set):
     if a is None: return False
     cfg_set("inst_ask", True)
     if not a: return False
-    ok, msg, dst = install_self(name, exe_name)
+    ok, msg, dst = install_self(name, exe_name, data_dir)
     messagebox.showinfo(name, msg)
     if ok and dst:
         try: relaunch(dst); return True
@@ -263,3 +270,104 @@ def diagnose_text():
     else:
         t += "\n\nTüm adreslere erişiliyor. Yavaşsa indirme kaldığı yerden devam eder."
     return t
+
+
+# ---------- otomatik güncelleme (yalnızca Windows exe) ----------
+import json, re, threading
+
+
+def parse_ver(s):
+    """'1.4.2' -> (1,4,2,1) ; '1.4.1-pre' -> (1,4,1,0) (ön sürüm aynı numaralı kararlıdan küçük)."""
+    s = (s or "").strip().lstrip("vV")
+    nums = tuple(int(x) for x in re.findall(r"\d+", s.split("-")[0]))
+    return nums + ((0,) if "-" in s else (1,))
+
+
+def latest_release(repo, prefix, allow_pre=False, api="https://api.github.com", timeout=10):
+    """GitHub'daki en yeni (taslak olmayan) sürümü bulur. Setup exe + SHA256SUMS yoksa o sürüm sayılmaz."""
+    req = urllib.request.Request("%s/repos/%s/releases?per_page=30" % (api, repo), headers=dict(UA, Accept="application/vnd.github+json"))
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    best = None
+    for rel in data:
+        tag = rel.get("tag_name", "")
+        if rel.get("draft") or not tag.startswith(prefix): continue
+        if rel.get("prerelease") and not allow_pre: continue
+        assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
+        setup = next((n for n in assets if n.endswith("-Setup.exe")), None)
+        if not setup or "SHA256SUMS" not in assets: continue
+        ver = tag[len(prefix):]
+        item = {"version": ver, "key": parse_ver(ver), "name": setup, "url": assets[setup], "sums": assets["SHA256SUMS"], "notes": (rel.get("body") or "").strip()}
+        if best is None or item["key"] > best["key"]: best = item
+    return best
+
+
+def _sha_for(sums_url, name, timeout=15):
+    with urllib.request.urlopen(urllib.request.Request(sums_url, headers=UA), timeout=timeout) as r:
+        for line in r.read().decode("utf-8", "replace").splitlines():
+            p = line.strip().split()
+            if len(p) >= 2 and p[-1].lstrip("*") == name: return p[0].lower()
+    return None
+
+
+def _update_dialog(root, name, cur, info, cfg_set):
+    import tkinter as tk
+    from tkinter import ttk
+    d = tk.Toplevel(root); d.title(name + " güncellemesi"); d.resizable(False, False); d.transient(root)
+    try: d.grab_set()
+    except Exception: pass
+    f = ttk.Frame(d, padding=18); f.pack()
+    ttk.Label(f, text="Yeni sürüm var: %s" % info["version"], font=("Segoe UI", 12, "bold")).pack(anchor="w")
+    ttk.Label(f, text="Şu an kullandığınız: %s" % cur).pack(anchor="w", pady=(2, 8))
+    if info["notes"]:
+        ttk.Label(f, text=info["notes"][:400], wraplength=380, justify="left").pack(anchor="w", pady=(0, 8))
+    msg = ttk.Label(f, text="Güncelleyince uygulama kapanıp yeni sürümle yeniden açılır. Dünyalarınız ve ayarlarınız korunur.", wraplength=380, justify="left")
+    msg.pack(anchor="w", pady=(0, 10))
+    bar = ttk.Progressbar(f, length=380, maximum=100)
+    row = ttk.Frame(f); row.pack(fill="x")
+    btns = []
+
+    def later(): d.destroy()
+
+    def skip():
+        cfg_set("skip_ver", info["version"]); d.destroy()
+
+    def go():
+        for b in btns: b.configure(state="disabled")
+        bar.pack(fill="x", pady=(0, 8), before=row); msg.configure(text="İndiriliyor…")
+
+        def work():
+            try:
+                tmp = os.path.join(os.environ.get("TEMP") or os.path.expanduser("~"), info["name"])
+                sha = _sha_for(info["sums"], info["name"])
+                if not sha: raise RuntimeError("Sürümde bu dosya için sha256 bulunamadı, güvenlik için kurulmadı.")
+                fetch(info["url"], tmp, lambda p: root.after(0, lambda: bar.configure(value=p * 100)), sha256=sha,
+                      note=lambda m: root.after(0, lambda: msg.configure(text=m)))
+                root.after(0, lambda: msg.configure(text="Doğrulandı ✓ Kuruluyor, uygulama yeniden açılacak…"))
+                subprocess.Popen([tmp, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"], creationflags=0x00000008 | 0x00000200, close_fds=True)
+                time.sleep(1.5); os._exit(0)
+            except Exception as e:
+                def fail():
+                    msg.configure(text="Güncellenemedi: %s" % e)
+                    for b in btns: b.configure(state="normal")
+                root.after(0, fail)
+        threading.Thread(target=work, daemon=True).start()
+    for text, cmd in (("Güncelle", go), ("Daha sonra", later), ("Bu sürüm için bir daha sorma", skip)):
+        b = ttk.Button(row, text=text, command=cmd); b.pack(side="left", padx=(0, 6)); btns.append(b)
+    d.protocol("WM_DELETE_WINDOW", later)
+
+
+def start_update_check(root, name, cur_version, repo, prefix, cfg_get, cfg_set, allow_pre=False, delay=4):
+    """Açılışta arka planda bakar; yeni sürüm varsa (ve atlanmadıysa) sorar. Hata olursa sessizce geçer."""
+    if os.name != "nt" or not getattr(sys, "frozen", False): return
+
+    def work():
+        time.sleep(delay)
+        try:
+            info = latest_release(repo, prefix, allow_pre)
+            if not info or info["key"] <= parse_ver(cur_version): return
+            if cfg_get("skip_ver") == info["version"]: return
+            root.after(0, lambda: _update_dialog(root, name, cur_version, info, cfg_set))
+        except Exception:
+            pass
+    threading.Thread(target=work, daemon=True).start()

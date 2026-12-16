@@ -90,8 +90,9 @@ def main():
     def _cg(k): return load().get(k)
     def _cs(k, v): d = load(); d[k] = v; save(d)
     try:
-        if pcfix.offer_install(r, "Pocket MC Proxy", "PocketMCProxy.exe", _cg, _cs): r.destroy(); return
+        if pcfix.offer_install(r, "Pocket MC Proxy", "PocketMCProxy.exe", _cg, _cs, HOME): r.destroy(); return
     except Exception: pass
+    pcfix.start_update_check(r, "Pocket MC Proxy", VERSION, "maynamepadric/pocketmc-tools", "proxy-v", _cg, _cs)
     cv = tk.Canvas(r, width=150, height=150, bg=BG, highlightthickness=0); cv.pack(pady=(22, 6))
     ring = cv.create_oval(10, 10, 140, 140, outline=MUTE, width=8)
     dot = cv.create_text(75, 75, text="●", fill=MUTE, font=("Segoe UI", 34))
