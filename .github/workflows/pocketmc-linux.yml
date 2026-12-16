@@ -2,11 +2,6 @@
 name: pocketmc-linux
 on:
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Dosyaların ekleneceği release etiketi (boş = sadece artifact)"
-        required: false
-        default: ""
   push:
     branches: [main]
     paths: ['tail/**', 'linux/**', '.github/workflows/pocketmc-linux.yml']
@@ -36,8 +31,10 @@ jobs:
         with:
           name: PocketMC-Linux
           path: out/*
-      - name: Release'e ekle
-        if: ${{ github.event.inputs.release_tag != '' }}
+      - name: Sabit surume yukle (linux-latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.inputs.release_tag }}" out/* --clobber --repo "${{ github.repository }}"
+        run: |
+          cp linux/PocketMC.sh out/PocketMC.sh
+          gh release view linux-latest --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create linux-latest --repo "${{ github.repository }}" --prerelease --title "Pocket MC Linux (son surum)" --notes "PocketMC.sh dosyasini indirip 'sh PocketMC.sh' calistirin: dogru dosyayi kendisi indirir. Surum sabit etikettir, her derlemede guncellenir."
+          gh release upload linux-latest out/* --clobber --repo "${{ github.repository }}"
