@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pocket MC Proxy kurulumu: mimariyi bulur, ~/.local/bin altına koyar. Root gerekmez, her dağıtımda çalışır.
-# Kullanım:  sh install.sh   (aynı klasörde pocketmc-proxy-linux-<mimari> dosyaları olmalı)
+# Kullanım:  sh install.sh   (aynı klasörde PocketMCProxy-linux-<mimari> dosyaları olmalı)
 set -e
 case "$(uname -m)" in
   x86_64|amd64) A=amd64;; aarch64|arm64) A=arm64;; armv7*|armv8l|arm) A=armv7;;
@@ -8,7 +8,7 @@ case "$(uname -m)" in
 esac
 D=$(dirname "$0")
 for N in proxy:pocketmc-proxy pocketmc:pocketmc; do
-  K=${N%%:*}; O=${N##*:}; if [ "$K" = proxy ]; then S="$D/pocketmc-proxy-linux-$A"; else S="$D/pocketmc-linux-$A"; fi
+  K=${N%%:*}; O=${N##*:}; if [ "$K" = proxy ]; then S="$D/PocketMCProxy-linux-$A"; else S="$D/PocketMC-linux-$A"; fi
   [ -f "$S" ] || { echo "Dosya yok: $S"; continue; }
   B="${PREFIX:-$HOME/.local}/bin"; mkdir -p "$B"; cp "$S" "$B/$O" && chmod +x "$B/$O"; echo "Kuruldu: $B/$O"
 done

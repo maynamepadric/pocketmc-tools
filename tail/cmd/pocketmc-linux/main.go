@@ -251,7 +251,32 @@ func javaMajor(mc string) int {
 }
 
 func javaBin(major int) string {
-	return filepath.Join(dataDir, fmt.Sprintf("jre-%d", major), "bin", "java")
+	p := filepath.Join(dataDir, fmt.Sprintf("jre-%d", major), "bin", "java")
+	if _, err := os.Stat(p); err == nil {
+		return p
+	}
+	// Yedek: sisteme kurulu Java (Alpine: apk add openjdk21-jre-headless) yeterince yeniyse onu kullan.
+	if sp, err := exec.LookPath("java"); err == nil && sysJavaMajor(sp) >= major {
+		return sp
+	}
+	return p
+}
+
+func sysJavaMajor(path string) int {
+	out, err := exec.Command(path, "-version").CombinedOutput()
+	if err != nil {
+		return 0
+	}
+	i := strings.Index(string(out), `version "`)
+	if i < 0 {
+		return 0
+	}
+	var a, b int
+	fmt.Sscanf(string(out)[i+9:], "%d.%d", &a, &b)
+	if a == 1 {
+		return b
+	}
+	return a
 }
 
 func ensureJre(major int) error {
@@ -270,6 +295,9 @@ func ensureJre(major int) error {
 	setTask(fmt.Sprintf("Java %d indiriliyor", major), 0.02)
 	tmp := filepath.Join(dataDir, "jre.tar.gz")
 	if err := download(u, tmp, func(p float64) { setTask(fmt.Sprintf("Java %d indiriliyor", major), 0.02+0.28*p) }); err != nil {
+		if osn == "alpine-linux" {
+			return fmt.Errorf("%v\nAlpine icin hazir Java bulunamadi. Su komutla kurup tekrar deneyin: apk add openjdk%d-jre-headless", err, major)
+		}
 		return err
 	}
 	setTask("Java çıkarılıyor", 0.30)

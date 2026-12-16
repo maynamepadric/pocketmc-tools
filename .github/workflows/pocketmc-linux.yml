@@ -1,0 +1,43 @@
+# Pocket MC Linux: sunucu (pocketmc) + Proxy (pocketmc-proxy), her dağıtımda çalışan statik tek dosyalar (glibc/musl fark etmez).
+name: pocketmc-linux
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Dosyaların ekleneceği release etiketi (boş = sadece artifact)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths: ['tail/**', 'linux/**', '.github/workflows/pocketmc-linux.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Derle (statik, tüm mimariler)
+        run: |
+          cd tail && go mod tidy
+          mkdir -p ../out
+          for t in amd64:amd64 arm64:arm64 armv7:arm riscv64:riscv64 386:386; do
+            n=${t%%:*}; a=${t##*:}
+            extra=""; [ "$n" = armv7 ] && extra="GOARM=7"
+            env CGO_ENABLED=0 GOOS=linux GOARCH=$a $extra go build -trimpath -ldflags="-s -w" -o ../out/PocketMCProxy-linux-$n ./cmd/pocketmc-proxy
+            env CGO_ENABLED=0 GOOS=linux GOARCH=$a $extra go build -trimpath -ldflags="-s -w" -o ../out/PocketMC-linux-$n ./cmd/pocketmc-linux
+          done
+          cd ../out && cp ../linux/install.sh . && chmod +x Pocket*-linux-* install.sh && sha256sum Pocket*-linux-* install.sh > SHA256SUMS && ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketMC-Linux
+          path: out/*
+      - name: Release'e ekle
+        if: ${{ github.event.inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.inputs.release_tag }}" out/* --clobber --repo "${{ github.repository }}"
