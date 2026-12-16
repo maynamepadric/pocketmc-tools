@@ -4,6 +4,7 @@ import json, os, sys, threading, time, platform, datetime
 import tkinter as tk
 from tkinter import ttk
 from tailpc import Side
+import pcfix
 
 VERSION = "1.0.0"
 PORT = 25566
@@ -33,7 +34,7 @@ def exe_path():
         if os.path.isfile(p): return p
     return os.path.join(base, "pocketmc-tail.exe")
 
-side = Side(exe_path(), HOME)
+side = Side(pcfix.find_side(), HOME)
 S = {"phase": "idle", "msg": "Bağlı değil", "gen": 0}
 LOG = []
 
@@ -85,7 +86,11 @@ def disconnect():
 def main():
     cfg = load()
     r = tk.Tk(); r.title("Pocket MC Proxy"); r.configure(bg=BG); r.geometry("380x640"); r.minsize(360, 600)
-    try: r.iconbitmap(res("icon.ico"))
+    pcfix.set_icon(r)
+    def _cg(k): return load().get(k)
+    def _cs(k, v): d = load(); d[k] = v; save(d)
+    try:
+        if pcfix.offer_install(r, "Pocket MC Proxy", "PocketMCProxy.exe", _cg, _cs): r.destroy(); return
     except Exception: pass
     cv = tk.Canvas(r, width=150, height=150, bg=BG, highlightthickness=0); cv.pack(pady=(22, 6))
     ring = cv.create_oval(10, 10, 140, 140, outline=MUTE, width=8)
@@ -121,6 +126,11 @@ def main():
             f.write("Pocket MC Proxy %s günlüğü\nSistem: %s\nDurum: %s %s\n%s\n%s\n%s\n" % (VERSION, platform.platform(), S["phase"], S["msg"], "-" * 40, "\n".join(LOG), side_logs or ""))
         say("Günlük: " + p); sub.configure(text="Günlük kaydedildi: Downloads\\" + os.path.basename(p))
     tk.Button(r, text="Günlüğü dışa aktar (.txt)", command=export, bg=BG, fg=MUTE, relief="flat", font=("Segoe UI", 9), cursor="hand2").pack(pady=2)
+    def net_diag():
+        def w():
+            t = pcfix.diagnose_text(); r.after(0, lambda: __import__("tkinter.messagebox", fromlist=["x"]).showinfo("Ağ tanılama", t))
+        threading.Thread(target=w, daemon=True).start()
+    tk.Button(r, text="Ağ tanılama (okul/iş ağı)", command=net_diag, bg=BG, fg=MUTE, relief="flat", font=("Segoe UI", 9), cursor="hand2").pack(pady=2)
     tk.Label(r, text="PROXY", bg=BG, fg=GOLD, font=("Segoe UI Black", 22, "bold")).pack(side="bottom", pady=(0, 10))
     tk.Label(r, text="v" + VERSION + " · hesap yok · VPN yok", bg=BG, fg=MUTE, font=("Segoe UI", 8)).pack(side="bottom")
     def tick():

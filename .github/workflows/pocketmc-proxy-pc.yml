@@ -34,8 +34,8 @@ jobs:
           GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o ../pocketmc-tail.exe .
       - name: PyInstaller
         run: |
-          pip install pyinstaller
-          pyinstaller --onefile --windowed --name PocketMCProxy --icon pc/icon.ico --add-data "pc/icon.ico;." --paths pc --hidden-import tailpc pc/proxy_pc.py
+          pip install pyinstaller certifi
+          pyinstaller --onefile --windowed --name PocketMCProxy --icon pc/icon.ico --add-data "pc/icon.ico;." --add-data "pc/icon.png;." --add-data "pocketmc-tail.exe;." --collect-data certifi --paths pc --hidden-import tailpc --hidden-import pcfix pc/proxy_pc.py
       - name: Inno Setup
         shell: pwsh
         run: |
