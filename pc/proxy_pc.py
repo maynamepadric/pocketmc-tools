@@ -6,7 +6,7 @@ from tkinter import ttk
 from tailpc import Side
 import pcfix
 
-VERSION = "1.0.0"
+VERSION = "1.1.1"
 PORT = 25566
 BG, PANEL, GOLD, TXT, MUTE = "#0B0716", "#140C26", "#F2C14E", "#F3ECFF", "#9A8FB8"
 GREEN, AMBER, RED = "#56D68A", "#FFB020", "#FF5C6C"
@@ -50,12 +50,21 @@ def connect(addr, key):
             except Exception: pass
             host = "pmp-" + "".join(ch for ch in platform.node().lower() if ch.isalnum() or ch == "-")[:18]
             side.call("start", 60, key=key, host=host); say("Tailscale düğümü başlatıldı (" + host + ")")
-            ok, n, st = False, 0, ""
+            ok, n, st, wiped = False, 0, "", False
             while g == S["gen"] and n < 60:
                 time.sleep(1); n += 1
                 try: st = (side.call("status", 10) or {}).get("state", "")
                 except Exception: st = ""
                 if st == "Running": ok = True; break
+                if not wiped and n >= 3:       # "node nodekey ... already exists": eski cihaz kaydı çakışıyor -> temiz kayıtla bir kez yeniden dene
+                    try: lg = side.call("logs", 10) or ""
+                    except Exception: lg = ""
+                    if "already exists" in str(lg):
+                        wiped = True; say("Eski cihaz kaydı çakışıyor, temiz kayıtla yeniden deneniyor…")
+                        try: side.call("stop", 10)
+                        except Exception: pass
+                        import shutil; shutil.rmtree(os.path.join(HOME, "tsnet_state"), ignore_errors=True)
+                        side.call("start", 60, key=key, host=host); n = 0; continue
                 if st == "NeedsLogin" and n >= 12: break
             if g != S["gen"]: return
             if not ok:

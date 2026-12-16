@@ -148,13 +148,27 @@ func connect(addr, key string) {
 			return
 		}
 		say("Tailscale düğümü başlatıldı (%s)", host)
-		ok, s := false, ""
+		ok, s, wiped := false, "", false
 		for n := 1; cur() && n <= 60; n++ {
 			time.Sleep(time.Second)
 			s, _ = status()
 			if s == "Running" {
 				ok = true
 				break
+			}
+			// "node nodekey ... already exists": eski cihaz kaydı çakışıyor -> temiz kayıtla bir kez yeniden dene
+			if !wiped && n >= 3 && strings.Contains(tailbridge.Logs(), "already exists") {
+				wiped = true
+				say("Eski cihaz kaydı çakışıyor, temiz kayıtla yeniden deneniyor…")
+				tailbridge.Stop()
+				_ = os.RemoveAll(filepath.Join(dir, "tsnet_state"))
+				feedIfaces()
+				tailbridge.SetAuthKey(key)
+				if err := tailbridge.Start(filepath.Join(dir, "tsnet_state"), host); err != nil {
+					say("HATA: %v", err)
+				}
+				n = 0
+				continue
 			}
 			if s == "NeedsLogin" && n >= 12 {
 				break
