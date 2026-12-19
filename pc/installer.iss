@@ -1,6 +1,6 @@
 ; Pocket MC Proxy kurulum sihirbazı (Inno Setup 6). Yönetici izni gerekmez.
 #define AppName "Pocket MC Proxy"
-#define AppVer "1.0.0"
+#define AppVer "1.1.1"
 [Setup]
 AppId={{2B7D4E91-6A3C-4F58-8D12-9C0E5A7B3F64}
 AppName={#AppName}
